@@ -2,12 +2,8 @@
 
 This is milestone **v0** of the spec *"Fact-check website spec: VietFactCheck + small English
 verifier"* (19 Dec 2026): load the verifier models on the MacBook Pro M5 (24 GB), run them
-on (claim, evidence) pairs, and measure them. There is no web search, FastAPI or frontend yet.
-Those come in v1 and later, on top of the classes built here.
-
-> `IMPLEMENTATION_GUIDE.md` was written for an **older** spec (CPU-first, 8 GB, no web
-> retrieval, different models). Where it disagrees with this file or the new spec, follow
-> the new spec.
+on (claim, evidence) pairs, and measure them. The website (search, aggregation, API, UI) is
+built on top of these classes; see the [README](../README.md) for how to run it.
 
 ## 0. What gets loaded
 
@@ -251,8 +247,9 @@ spec's ~10–11 GB budget plus headroom on 24 GB.
 | `Could not find DebertaV2ForSequenceClassification` | torch ≥ 2.16 removed `torch.jit.script`, which transformers 4.x DeBERTa code uses. Use `transformers>=5` (pinned in `requirements-models.txt`). |
 | SentencePiece / tokenizer errors | `uv pip install sentencepiece protobuf tiktoken` |
 
-## Next (v1)
+## Next
 
-SearXNG in Docker (`docker-compose.yml`), `fetch.py` (httpx + trafilatura, 24 h cache),
-`chunk.py` (1–3 sentence windows under 256 tokens), then `aggregate.py` and a Gradio page.
-The model classes above are what `pipeline.py` will call.
+v1 and v2 (SearXNG search, fetch + extract, sentence windows, aggregation, FastAPI with SSE,
+Next.js site, history and feedback) and the optional v3 answer writer are now in the repo;
+the [README](../README.md) explains how to run them. What is left is v4: the 100-claim
+end-to-end set, citation precision and threshold tuning (`python -m eval.e2e`).

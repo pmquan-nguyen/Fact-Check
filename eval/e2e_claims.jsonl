@@ -1,0 +1,10 @@
+{"hypothesis": "Hà Nội là thủ đô của Việt Nam", "language": "vi", "answer": "TRUE"}
+{"hypothesis": "Thành phố Hồ Chí Minh là thủ đô của Việt Nam", "language": "vi", "answer": "FALSE"}
+{"hypothesis": "Vịnh Hạ Long được UNESCO công nhận là Di sản thiên nhiên thế giới", "language": "vi", "answer": "TRUE"}
+{"hypothesis": "Sông Mê Kông không chảy qua Việt Nam", "language": "vi", "answer": "FALSE"}
+{"hypothesis": "Việt Nam có chung đường biên giới với Trung Quốc", "language": "vi", "answer": "TRUE"}
+{"hypothesis": "The Eiffel Tower is in Paris", "language": "en", "answer": "TRUE"}
+{"hypothesis": "The Eiffel Tower is in Berlin", "language": "en", "answer": "FALSE"}
+{"hypothesis": "Mount Everest is the highest mountain above sea level", "language": "en", "answer": "TRUE"}
+{"hypothesis": "The Great Wall of China is in Japan", "language": "en", "answer": "FALSE"}
+{"hypothesis": "Water boils at 50 degrees Celsius at sea level", "language": "en", "answer": "FALSE"}

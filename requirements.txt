@@ -1,0 +1,3 @@
+# Everything needed to run the site with the real local models.
+-r requirements-models.txt
+-r requirements-web.txt

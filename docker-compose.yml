@@ -1,0 +1,16 @@
+# Self-hosted web search for the fact-checker (spec: SearXNG in Docker, JSON format on).
+#   docker compose up -d        -> http://localhost:8888 (bound to this Mac only)
+# Ollama is NOT in here on purpose: run the native Mac app, Docker on macOS has no GPU.
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: factcheck-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8080"
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8888/
+      # setup.sh writes a random secret to .env; the fallback is only for a localhost-only instance.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-local-only-change-me}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro

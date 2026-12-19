@@ -3,6 +3,13 @@ __pycache__/
 *.pyc
 .DS_Store
 data/
-eval/results/*.json
+eval/results/
 *.sqlite
 *.db
+.env
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+.pytest_cache/
+frontend/*.tsbuildinfo
