@@ -1,0 +1,24 @@
+{"claim": "Hà Nội là thủ đô của Việt Nam.", "evidence": "Hà Nội là thủ đô của nước Cộng hòa xã hội chủ nghĩa Việt Nam.", "label": "S"}
+{"claim": "Sông Mê Kông chảy qua Việt Nam.", "evidence": "Sông Mê Kông bắt nguồn từ Trung Quốc, chảy qua Lào, Campuchia và đổ ra biển ở Việt Nam.", "label": "S"}
+{"claim": "Vịnh Hạ Long là Di sản thiên nhiên thế giới.", "evidence": "Năm 1994, Vịnh Hạ Long được UNESCO công nhận là Di sản thiên nhiên thế giới.", "label": "S"}
+{"claim": "Phở là một món ăn truyền thống của Việt Nam.", "evidence": "Phở là món ăn truyền thống nổi tiếng của người Việt, gồm bánh phở và nước dùng.", "label": "S"}
+{"claim": "Đỉnh Fansipan cao hơn 3.000 mét.", "evidence": "Fansipan là ngọn núi cao nhất Việt Nam với độ cao 3.143 mét so với mực nước biển.", "label": "S"}
+{"claim": "Thành phố Hồ Chí Minh có dân số đông nhất cả nước.", "evidence": "Với hơn 9 triệu người, TP.HCM là địa phương đông dân nhất Việt Nam.", "label": "S"}
+{"claim": "Việt Nam giáp Trung Quốc ở phía bắc.", "evidence": "Phía bắc Việt Nam giáp Trung Quốc, phía tây giáp Lào và Campuchia.", "label": "S"}
+{"claim": "Cà phê là mặt hàng xuất khẩu chủ lực của Việt Nam.", "evidence": "Việt Nam là một trong những nước xuất khẩu cà phê lớn nhất thế giới, và cà phê là mặt hàng nông sản xuất khẩu chủ lực.", "label": "S"}
+{"claim": "Huế là thủ đô của Việt Nam.", "evidence": "Hà Nội là thủ đô của nước Cộng hòa xã hội chủ nghĩa Việt Nam.", "label": "R"}
+{"claim": "Sông Mê Kông bắt nguồn từ Việt Nam.", "evidence": "Sông Mê Kông bắt nguồn từ Trung Quốc, chảy qua Lào, Campuchia và đổ ra biển ở Việt Nam.", "label": "R"}
+{"claim": "Vịnh Hạ Long được UNESCO công nhận vào năm 2010.", "evidence": "Năm 1994, Vịnh Hạ Long được UNESCO công nhận là Di sản thiên nhiên thế giới.", "label": "R"}
+{"claim": "Đỉnh Fansipan thấp hơn 2.000 mét.", "evidence": "Fansipan là ngọn núi cao nhất Việt Nam với độ cao 3.143 mét so với mực nước biển.", "label": "R"}
+{"claim": "Hà Nội là địa phương đông dân nhất Việt Nam.", "evidence": "Với hơn 9 triệu người, TP.HCM là địa phương đông dân nhất Việt Nam.", "label": "R"}
+{"claim": "Việt Nam giáp Thái Lan ở phía bắc.", "evidence": "Phía bắc Việt Nam giáp Trung Quốc, phía tây giáp Lào và Campuchia.", "label": "R"}
+{"claim": "Phở là món ăn có nguồn gốc từ Nhật Bản.", "evidence": "Phở là món ăn truyền thống nổi tiếng của người Việt, gồm bánh phở và nước dùng.", "label": "R"}
+{"claim": "Việt Nam không xuất khẩu cà phê.", "evidence": "Việt Nam là một trong những nước xuất khẩu cà phê lớn nhất thế giới, và cà phê là mặt hàng nông sản xuất khẩu chủ lực.", "label": "R"}
+{"claim": "Hà Nội có 10 triệu dân vào năm 2020.", "evidence": "Hà Nội nổi tiếng với phở và hồ Hoàn Kiếm.", "label": "N"}
+{"claim": "Sông Mê Kông dài nhất châu Á.", "evidence": "Sông Mê Kông bắt nguồn từ Trung Quốc, chảy qua Lào, Campuchia và đổ ra biển ở Việt Nam.", "label": "N"}
+{"claim": "Vịnh Hạ Long đón 5 triệu khách du lịch năm 2019.", "evidence": "Năm 1994, Vịnh Hạ Long được UNESCO công nhận là Di sản thiên nhiên thế giới.", "label": "N"}
+{"claim": "Người đầu tiên chinh phục Fansipan là một người Pháp.", "evidence": "Fansipan là ngọn núi cao nhất Việt Nam với độ cao 3.143 mét so với mực nước biển.", "label": "N"}
+{"claim": "TP.HCM có nhiều trường đại học nhất cả nước.", "evidence": "Với hơn 9 triệu người, TP.HCM là địa phương đông dân nhất Việt Nam.", "label": "N"}
+{"claim": "Đường biên giới Việt Nam - Lào dài hơn 2.000 km.", "evidence": "Phía bắc Việt Nam giáp Trung Quốc, phía tây giáp Lào và Campuchia.", "label": "N"}
+{"claim": "Phở bò được ăn nhiều hơn phở gà.", "evidence": "Phở là món ăn truyền thống nổi tiếng của người Việt, gồm bánh phở và nước dùng.", "label": "N"}
+{"claim": "Giá cà phê xuất khẩu tăng 20% trong năm 2023.", "evidence": "Việt Nam là một trong những nước xuất khẩu cà phê lớn nhất thế giới, và cà phê là mặt hàng nông sản xuất khẩu chủ lực.", "label": "N"}

@@ -1,0 +1,15 @@
+# v0: local verifier models only (no web search, no frontend yet)
+torch>=2.5
+transformers>=5
+sentencepiece
+protobuf
+tiktoken
+huggingface_hub
+safetensors
+accelerate
+datasets
+scikit-learn
+pandas
+underthesea
+lingua-language-detector
+psutil
