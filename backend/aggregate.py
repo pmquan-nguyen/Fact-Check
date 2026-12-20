@@ -22,6 +22,7 @@ water it down.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 
@@ -55,6 +56,27 @@ class Verdict:
     R: float
     citations: list[dict] = field(default_factory=list)
     checked_not_decisive: list[dict] = field(default_factory=list)
+
+
+_NUM = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _numbers(text: str) -> set[str]:
+    return {n.replace(".", "").replace(",", "") for n in _NUM.findall(text)}
+
+
+def ground_numbers(claim: str, evidence: str, probs: dict) -> dict:
+    """A window can only support a claim if it states every number in the claim.
+
+    The ViFactCheck models give Supported to passages that share the topic but not the
+    figure ("Bác Hồ mất năm 1965" vs a passage with no year). Without the number the
+    window says nothing about it, so its Supported share moves to Not Given. Refuted is
+    left alone: "mất ngày 2/9/1969" does contradict 1965.
+    """
+    missing = _numbers(claim) - _numbers(evidence)
+    if not missing or probs["S"] <= 0:
+        return probs
+    return {"S": 0.0, "R": probs["R"], "N": probs["N"] + probs["S"]}
 
 
 def _scores(w: ScoredWindow) -> dict:

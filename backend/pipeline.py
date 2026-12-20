@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 import httpx
 
 from backend import writer
-from backend.aggregate import ScoredWindow, aggregate
+from backend.aggregate import ScoredWindow, aggregate, ground_numbers
 from backend.chunk import make_windows
 from backend.config import settings
 from backend.db import Store
@@ -111,6 +111,7 @@ class Pipeline:
                 probs = await self._infer(verifier.predict, [req.hypothesis] * len(top),
                                           [w.text for w, _ in top])
                 for (w, r), p in zip(top, probs):
+                    p = ground_numbers(req.hypothesis, w.text, p)
                     pg = pages[w.page]
                     scored.append(ScoredWindow(pg.url, pg.title, pg.domain, pg.published,
                                                pg.retrieved_at, w.text, float(r),

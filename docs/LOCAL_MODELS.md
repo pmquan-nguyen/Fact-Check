@@ -9,7 +9,7 @@ built on top of these classes; see the [README](../README.md) for how to run it.
 
 | Role | Hugging Face id | Loaded by | dtype on MPS | Output |
 |---|---|---|---|---|
-| Vietnamese verifier | `BaoNhan/cafebert-ViFactCheck-GE` (default, chosen in §5) | `backend/verifiers/vi_vifactcheck.py` | fp16 | p(S), p(R), p(N) |
+| Vietnamese verifier | `BaoNhan/cafebert-ViFactCheck-GE` + `BaoNhan/velectra-base-ViFactCheck-GE`, averaged (§5) | `backend/verifiers/vi_vifactcheck.py` | fp16 | p(S), p(R), p(N) |
 | English verifier, main | `lytang/MiniCheck-Flan-T5-Large` | `backend/verifiers/en_minicheck_nli.py` (`MiniCheck`) | **fp32** (T5 overflows in fp16) | p(supported) |
 | English verifier, R vs N | `MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli` | same file (`DebertaNLI`) | fp16 | entailment / neutral / contradiction |
 | Evidence reranker | `BAAI/bge-reranker-v2-m3` | `backend/rerank.py` | fp16 | relevance 0..1 |
@@ -190,7 +190,7 @@ paraphrase. 24 pairs is small, so read it as a sanity check, not a benchmark.
 
 | Checkpoint | Card held-out test F1 (published seed) | Probe F1 (24) | HF dev F1 (723) | HF test F1 (1,447) | ms / pair |
 |---|---|---|---|---|---|
-| **cafebert** (default) | **0.892** | **0.958** | 0.947 | 0.952 | 9.2 |
+| **cafebert** | **0.892** | **0.958** | 0.947 | 0.952 | 9.2 |
 | velectra-base | 0.862 | **0.958** | **0.949** | **0.956** | 2.8 |
 | bn-newsbert | 0.860 | 0.691 | 0.923 | 0.936 | 9.1 |
 | vibert-base-cased | 0.748 | 0.665 | 0.860 | 0.881 | 3.6 |
@@ -198,8 +198,8 @@ paraphrase. 24 pairs is small, so read it as a sanity check, not a benchmark.
 | xlm-roberta-base | 0.785 | 0.431 | 0.795 | 0.824 | 2.9 |
 | distilbert-multilingual | 0.735 | 0.429 | 0.755 | 0.781 | 1.6 |
 
-- **Default: cafebert.** It has the best clean held-out score on its card (0.892) and ties
-  for best on the probe. The HF dev/test numbers are ~0.06 higher than the card's held-out
+- **Best single model: cafebert.** It has the best clean held-out score on its card (0.892) and ties
+  for best on the probe. The site now averages it with velectra; see "Ensemble" below. The HF dev/test numbers are ~0.06 higher than the card's held-out
   numbers for every model, which fits the training-overlap problem above.
 - **velectra-base** is a close second and ~3× faster. With 8 windows per claim, both cost
   under 0.1 s, far inside the 15 s budget, so speed doesn't decide it. It is the fallback
@@ -209,6 +209,48 @@ paraphrase. 24 pairs is small, so read it as a sanity check, not a benchmark.
 - **Both leaders miss the same probe pair:** "Đỉnh Fansipan cao hơn 3.000 mét" vs evidence
   "3.143 mét" comes out Refuted. Numeric comparisons are a weak spot. The spec already
   leaves numbers in tables out of v1; consider a "numbers" note in the About page too.
+
+
+### Ensemble
+
+**Default: the mean of cafebert and velectra.** A live check of "Hà Nội ở miền Nam" (19 Dec 2026)
+showed that a single model can flip a contradiction to Supported when the evidence runs to two
+sentences: cafebert reads "Hà Nội nằm ở miền Bắc … Cụ thể, …" as supporting "miền Nam" at 1.00.
+A second probe, [`eval/probe_vi_long.jsonl`](../eval/probe_vi_long.jsonl) (20 hand-written pairs with
+2-sentence evidence and swapped places, months or directions), tests this:
+
+| Verifier | Probe F1 (24) | Long-evidence probe F1 (20) | HF dev F1 (723) |
+|---|---|---|---|
+| cafebert | 0.958 | 0.917 | 0.947 |
+| velectra-base | 0.958 | 0.891 | 0.949 |
+| bn-newsbert | 0.691 | 0.774 | 0.923 |
+| **cafebert + velectra (mean)** | **0.958** | **0.958** | **0.964** |
+| all three (mean) | 0.958 | 0.958 | 0.955 |
+
+The mean of the two is best on all three sets and adds about 3 ms per pair. `VI_MODEL` takes one
+model id or several joined by commas. Both probes were written by hand and are small, so read them
+as sanity checks.
+
+### Real web evidence (20 Dec 2026)
+
+[`eval/probe_vi_web.jsonl`](../eval/probe_vi_web.jsonl) holds 42 windows the live site actually
+retrieved for "Hà Nội ở miền Nam / Bắc", "Bác Hồ mất năm 1965 / 1969", the Hanoi-capital and
+Hạ Long claims, labelled by hand (each window paired with a true and a false claim where it can be).
+
+| Verifier | Probe (24) | Long (20) | **Web (42)** | HF dev (723) | ms / pair |
+|---|---|---|---|---|---|
+| cafebert | 0.958 | 0.917 | 0.442 | 0.947 | 8.8 |
+| velectra-base | 0.958 | 0.891 | 0.473 | 0.949 | 2.7 |
+| mDeBERTa-v3-base XNLI | 0.915 | 0.844 | 0.554 | 0.777 | 45.8 |
+| **cafebert + velectra (default)** | 0.958 | 0.958 | 0.485 | 0.964 | 11.5 |
+| velectra + mDeBERTa | 1.000 | 0.958 | 0.542 | 0.960 | 48.5 |
+
+Every model is close to chance on real web windows. All of them, mDeBERTa included, read
+"Hà Nội nằm ở miền Bắc …" as supporting "Hà Nội ở miền Nam", and several read the true death
+date "2/9/1969" as refuting "mất năm 1969". mDeBERTa's small gain on the web set is 4 to 6 rows
+of 42, while it is 5× slower and far weaker on ViFactCheck, so it was not added. Small
+encoder classifiers do not reliably check Vietnamese web text; a stronger judge (for example
+an LLM such as Qwen3 8B reading each window) is the next thing to measure.
 
 ## 6. Optional now, needed in v3: Ollama + Qwen3 8B
 

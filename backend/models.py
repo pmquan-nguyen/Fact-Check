@@ -30,8 +30,8 @@ class RealModels:
         with self._load_lock:
             if lang == "vi":
                 if self._vi is None:
-                    from backend.verifiers.vi_vifactcheck import ViFactCheckVerifier
-                    self._vi = ViFactCheckVerifier(self.vi_model)
+                    from backend.verifiers.vi_vifactcheck import load_vi_verifier
+                    self._vi = load_vi_verifier(self.vi_model)
                 return self._vi
             if self._en is None:
                 from backend.verifiers.en_minicheck_nli import EnglishVerifier
@@ -46,7 +46,10 @@ class RealModels:
             return self._rr
 
     def count_tokens(self, lang: str):
-        tok = getattr(self.verifier(lang), "tokenizer", None)
+        v = self.verifier(lang)
+        if hasattr(v, "count_tokens"):   # ViEnsemble: longest count over its tokenizers
+            return v.count_tokens
+        tok = getattr(v, "tokenizer", None)
         if tok is None:   # EnglishVerifier has two tokenizers; DeBERTa's is the stricter count
             tok = self.verifier(lang).nli.tokenizer
         return lambda text: len(tok(text, add_special_tokens=False)["input_ids"])
@@ -56,7 +59,7 @@ class RealModels:
 
     def names(self, lang: str) -> dict[str, str]:
         v = self.vi_model if lang == "vi" else f"{EN_MINICHECK} + {EN_NLI}"
-        return {"verifier": v.replace("BaoNhan/", ""), "reranker": RERANKER.split("/")[-1]}
+        return {"verifier": v.replace("BaoNhan/", "").replace(",", " + "), "reranker": RERANKER.split("/")[-1]}
 
     def loaded(self) -> dict[str, bool]:
         return {"vi_verifier": self._vi is not None, "en_verifier": self._en is not None,

@@ -14,7 +14,7 @@ function Dot({ ok }: { ok: boolean }) {
 }
 
 const MODELS = [
-  ["Vietnamese verifier", "BaoNhan/cafebert-ViFactCheck-GE", "Fine-tuned on ViFactCheck (Vietnamese news, gold evidence). Gives Supported / Refuted / NEI."],
+  ["Vietnamese verifier", "BaoNhan/cafebert-ViFactCheck-GE + BaoNhan/velectra-base-ViFactCheck-GE", "Fine-tuned on ViFactCheck (Vietnamese news, gold evidence). Their Supported / Refuted / NEI probabilities are averaged."],
   ["English verifier", "lytang/MiniCheck-Flan-T5-Large (770M)", "Best published fact-checker under 1B on LLM-AggreFact. Gives p(supported)."],
   ["English refute vs NEI", "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli (~435M)", "NLI model that splits MiniCheck's “unsupported” into contradiction (False) or neutral (Not Given)."],
   ["Evidence reranker", "BAAI/bge-reranker-v2-m3 (~568M)", "Multilingual; picks the 8 sentence windows most relevant to the hypothesis."],

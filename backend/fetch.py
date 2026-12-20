@@ -43,7 +43,10 @@ def extract(html: str, url: str) -> tuple[str, str | None, str | None]:
 
     text = trafilatura.extract(html, url=url, include_comments=False, include_tables=False,
                                favor_precision=True) or ""
-    meta = trafilatura.extract_metadata(html, default_url=url)
+    try:
+        meta = trafilatura.extract_metadata(html, default_url=url)
+    except Exception:   # htmldate raises on malformed dates (e.g. a +99:00 offset): keep the text
+        meta = None
     title = getattr(meta, "title", None) if meta else None
     date = getattr(meta, "date", None) if meta else None
     return text, title, date
@@ -89,7 +92,10 @@ class Fetcher:
             return None
         if "html" not in r.headers.get("content-type", "html"):
             return None
-        text, title, date = await asyncio.to_thread(extract, r.text, str(r.url))
+        try:
+            text, title, date = await asyncio.to_thread(extract, r.text, str(r.url))
+        except Exception:   # one unreadable page must not fail the whole check
+            return None
         now = time.time()
         published = date or (hit.published or "")[:10] or None
         # Cache misses too (empty text), so a paywalled page is not refetched within 24 h.

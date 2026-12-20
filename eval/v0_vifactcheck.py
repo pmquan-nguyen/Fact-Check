@@ -26,13 +26,15 @@ GOLD = {0: "S", 1: "R", 2: "N"}  # dataset card: 0 Supported, 1 Refuted, 2 NEI
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=[DEFAULT_MODEL])
-    ap.add_argument("--split", default="test", choices=["train", "dev", "test", "probe"],
-                    help="probe = eval/probe_vi.jsonl, short web-style pairs (out of domain)")
+    ap.add_argument("--split", default="test", choices=["train", "dev", "test", "probe", "probe_long", "probe_web"],
+                    help="probe = eval/probe_vi.jsonl (short pairs), probe_long = 2-sentence "
+                         "evidence, probe_web = real windows the live site retrieved")
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
 
-    if args.split == "probe":
-        rows = [json.loads(line) for line in Path("eval/probe_vi.jsonl").read_text().splitlines() if line]
+    if args.split.startswith("probe"):
+        name = {"probe": "probe_vi", "probe_long": "probe_vi_long", "probe_web": "probe_vi_web"}[args.split]
+        rows = [json.loads(line) for line in Path(f"eval/{name}.jsonl").read_text().splitlines() if line]
         claims, evid, gold = ([r[k] for r in rows] for k in ("claim", "evidence", "label"))
     else:
         ds = load_dataset("tranthaihoa/vifactcheck", split=args.split)

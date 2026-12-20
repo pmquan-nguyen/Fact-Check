@@ -5,7 +5,8 @@
     OLLAMA_MODEL    qwen3:8b
     FACTCHECK_DB    data/factcheck.sqlite      history, page cache, feedback
     FACTCHECK_MODELS real | stub               stub = keyword-overlap fakes, for UI work and tests
-    VI_MODEL        BaoNhan/cafebert-ViFactCheck-GE
+    VI_MODEL        BaoNhan/cafebert-ViFactCheck-GE,BaoNhan/velectra-base-ViFactCheck-GE
+                                               one id, or several joined by commas (averaged)
     TAU, DELTA      0.6, 0.15                  decision thresholds (spec: tune on dev split)
     CORS_ORIGINS    http://localhost:3000      comma separated, for the Next.js dev server
 """
@@ -42,7 +43,8 @@ class Settings:
     ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen3:8b")
     db_path: Path = Path(os.getenv("FACTCHECK_DB", "data/factcheck.sqlite"))
     models: str = os.getenv("FACTCHECK_MODELS", "real").lower()
-    vi_model: str = os.getenv("VI_MODEL", "BaoNhan/cafebert-ViFactCheck-GE")
+    vi_model: str = os.getenv(
+        "VI_MODEL", "BaoNhan/cafebert-ViFactCheck-GE,BaoNhan/velectra-base-ViFactCheck-GE")
     tau: float = _float("TAU", 0.6)
     delta: float = _float("DELTA", 0.15)
     allowlist_weight: float = 1.0

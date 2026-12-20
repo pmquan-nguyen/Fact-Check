@@ -27,8 +27,18 @@ def approx_tokens(text: str) -> int:
     return int(len(text.split()) * 1.4) + 1
 
 
+_END = re.compile(r"[.!?…:;]['\"”’)\]]*$")
+
+
+def _is_heading(line: str) -> bool:
+    return not _END.search(line) and len(line.split()) <= 12
+
+
 def split_sentences(text: str, lang: str) -> list[str]:
-    paras = [p.strip() for p in re.split(r"\n+", text) if p.strip()]
+    # A short line with no closing punctuation is a heading or a link ("Hà Nội của người
+    # miền Nam"), not a statement: the verifiers score such titles as Supported.
+    paras = [p.strip() for p in re.split(r"\n+", text)
+             if p.strip() and not _is_heading(p.strip())]
     out: list[str] = []
     for p in paras:
         sents: list[str] | None = None
@@ -45,7 +55,10 @@ def split_sentences(text: str, lang: str) -> list[str]:
                     sents[-1] = f"{sents[-1]} {piece}"
                 else:
                     sents.append(piece)
-        out.extend(s.strip() for s in sents if len(s.strip()) >= 15)
+        # Questions ("Hà Nội thuộc miền nào?") are headings or FAQ prompts, not evidence:
+        # the verifiers read them as contradicting any claim with the same words.
+        out.extend(s.strip() for s in sents
+                   if len(s.strip()) >= 15 and not s.strip().rstrip("\"”’)]").endswith("?"))
     return out
 
 

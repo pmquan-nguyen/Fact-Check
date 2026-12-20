@@ -12,7 +12,10 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 from backend.device import get_device, get_dtype
 from backend.labels import index_map
 
-DEFAULT_MODEL = "BaoNhan/cafebert-ViFactCheck-GE"  # chosen in v0, see docs/LOCAL_MODELS.md
+DEFAULT_MODEL = "BaoNhan/cafebert-ViFactCheck-GE"  # best single checkpoint, see docs/LOCAL_MODELS.md
+# Default for the site: the mean of cafebert and velectra. Each one alone flips some
+# multi-sentence contradictions to Supported (eval/probe_vi_long.jsonl); their mean does not.
+DEFAULT_ENSEMBLE = ("BaoNhan/cafebert-ViFactCheck-GE", "BaoNhan/velectra-base-ViFactCheck-GE")
 
 
 class ViFactCheckVerifier:
@@ -47,3 +50,27 @@ class ViFactCheckVerifier:
             for p in probs:
                 out.append({k: float(p[j]) for k, j in self.idx.items()})
         return out
+
+
+class ViEnsemble:
+    """Mean of p(S), p(R), p(N) over several ViFactCheck checkpoints."""
+
+    def __init__(self, model_ids=DEFAULT_ENSEMBLE, **kw):
+        self.members = [ViFactCheckVerifier(m, **kw) for m in model_ids]
+        self.model_id = " + ".join(m.model_id for m in self.members)
+        self.device = self.members[0].device
+
+    def count_tokens(self, text: str) -> int:
+        """Longest count over the members' tokenizers, so every member fits in max_length."""
+        return max(len(m.tokenizer(text, add_special_tokens=False)["input_ids"]) for m in self.members)
+
+    def predict(self, claims: list[str], evidences: list[str]) -> list[dict]:
+        runs = [m.predict(claims, evidences) for m in self.members]
+        return [{k: sum(r[i][k] for r in runs) / len(runs) for k in ("S", "R", "N")}
+                for i in range(len(claims))]
+
+
+def load_vi_verifier(spec: str):
+    """spec: one model id, or several joined by commas (averaged)."""
+    ids = [s.strip() for s in spec.split(",") if s.strip()]
+    return ViFactCheckVerifier(ids[0]) if len(ids) == 1 else ViEnsemble(ids)

@@ -57,3 +57,11 @@ def test_max_sources_caps_distinct_sources_and_dedupes():
     assert len(v.citations) == 3
     assert len({c["url"] for c in v.citations}) == 3
     assert [c["n"] for c in v.citations] == [1, 2, 3]
+
+
+def test_support_needs_the_claims_numbers():
+    from backend.aggregate import ground_numbers
+    p = {"S": 0.97, "R": 0.02, "N": 0.01}
+    assert ground_numbers("Bác Hồ mất năm 1965", "Hồ Chí Minh để lại di chúc.", p)["S"] == 0.0
+    assert ground_numbers("Đỉnh cao 3.143 mét", "cao 3143 m", p) == p
+    assert ground_numbers("Hà Nội là thủ đô", "Hà Nội là thủ đô.", p) == p

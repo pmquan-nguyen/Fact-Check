@@ -18,6 +18,7 @@ from huggingface_hub import snapshot_download  # noqa: E402
 
 CORE = {
     "vi_verifier": "BaoNhan/cafebert-ViFactCheck-GE",
+    "vi_verifier_2": "BaoNhan/velectra-base-ViFactCheck-GE",   # averaged with cafebert
     "en_minicheck": "lytang/MiniCheck-Flan-T5-Large",
     "en_nli": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli",
     "reranker": "BAAI/bge-reranker-v2-m3",
@@ -28,7 +29,6 @@ VI_CANDIDATES = [
     "BaoNhan/bn-newsbert-ViFactCheck-GE",
     "BaoNhan/xlm-roberta-base-ViFactCheck-GE",
     "BaoNhan/vibert-base-cased-ViFactCheck-GE",
-    "BaoNhan/velectra-base-ViFactCheck-GE",
     "BaoNhan/wikibert-ViFactCheck-GE",
     "BaoNhan/distilbert-multilingual-ViFactCheck-GE",
 ]

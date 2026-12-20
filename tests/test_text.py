@@ -51,3 +51,8 @@ def test_page_cache_expires_and_prunes():
     assert st.get_page("https://a.vn/x", 24 * 3600) is None
     assert st.prune_pages(24 * 3600) == 1
     assert st.get_page("https://b.vn/y", 24 * 3600)["text"] == "text"
+
+
+def test_headings_and_questions_are_not_evidence():
+    s = split_sentences("Hà Nội của người miền Nam\nHà Nội thuộc miền nào?\nHà Nội nằm ở miền Bắc, Việt Nam.", "vi")
+    assert s == ["Hà Nội nằm ở miền Bắc, Việt Nam."]

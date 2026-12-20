@@ -1,0 +1,20 @@
+{"claim": "Hà Nội ở miền Nam.", "evidence": "Hà Nội nằm ở miền Bắc, Việt Nam. Cụ thể, Hà Nội nằm về phía tây bắc, thuộc trung tâm vùng đồng bằng châu thổ sông Hồng.", "label": "R"}
+{"claim": "Đà Lạt nằm ở đồng bằng sông Cửu Long.", "evidence": "Đà Lạt là thành phố thuộc tỉnh Lâm Đồng, nằm trên cao nguyên Lâm Viên. Thành phố ở độ cao khoảng 1.500 mét so với mực nước biển.", "label": "R"}
+{"claim": "Huế là thủ đô của Việt Nam hiện nay.", "evidence": "Huế từng là kinh đô của Việt Nam dưới triều Nguyễn từ năm 1802 đến năm 1945. Ngày nay thủ đô của Việt Nam là Hà Nội.", "label": "R"}
+{"claim": "Sông Hồng chảy qua Thành phố Hồ Chí Minh.", "evidence": "Sông Hồng bắt nguồn từ Vân Nam, Trung Quốc và chảy qua các tỉnh phía Bắc Việt Nam. Sông đi qua Hà Nội trước khi đổ ra vịnh Bắc Bộ.", "label": "R"}
+{"claim": "Phú Quốc là hòn đảo nằm ở vịnh Bắc Bộ.", "evidence": "Phú Quốc là hòn đảo lớn nhất Việt Nam, thuộc tỉnh Kiên Giang. Đảo nằm trong vịnh Thái Lan, gần biên giới Campuchia.", "label": "R"}
+{"claim": "Mùa mưa ở Thành phố Hồ Chí Minh kéo dài từ tháng 11 đến tháng 4.", "evidence": "Thành phố Hồ Chí Minh có hai mùa rõ rệt. Mùa mưa từ tháng 5 đến tháng 11, còn mùa khô từ tháng 12 đến tháng 4 năm sau.", "label": "R"}
+{"claim": "Vịnh Hạ Long nằm ở tỉnh Khánh Hòa.", "evidence": "Vịnh Hạ Long là một vịnh nhỏ thuộc phần bờ tây vịnh Bắc Bộ. Vịnh nằm ở tỉnh Quảng Ninh, cách Hà Nội khoảng 170 km.", "label": "R"}
+{"claim": "Dân số Việt Nam giảm trong năm 2023.", "evidence": "Theo Tổng cục Thống kê, dân số Việt Nam năm 2023 đạt khoảng 100,3 triệu người. Con số này tăng gần 0,8 triệu người so với năm trước.", "label": "R"}
+{"claim": "Hà Nội ở miền Bắc.", "evidence": "Hà Nội nằm ở miền Bắc, Việt Nam. Cụ thể, Hà Nội nằm về phía tây bắc, thuộc trung tâm vùng đồng bằng châu thổ sông Hồng.", "label": "S"}
+{"claim": "Đà Lạt nằm trên cao nguyên Lâm Viên.", "evidence": "Đà Lạt là thành phố thuộc tỉnh Lâm Đồng, nằm trên cao nguyên Lâm Viên. Thành phố ở độ cao khoảng 1.500 mét so với mực nước biển.", "label": "S"}
+{"claim": "Huế từng là kinh đô dưới triều Nguyễn.", "evidence": "Huế từng là kinh đô của Việt Nam dưới triều Nguyễn từ năm 1802 đến năm 1945. Ngày nay thủ đô của Việt Nam là Hà Nội.", "label": "S"}
+{"claim": "Sông Hồng chảy qua Hà Nội.", "evidence": "Sông Hồng bắt nguồn từ Vân Nam, Trung Quốc và chảy qua các tỉnh phía Bắc Việt Nam. Sông đi qua Hà Nội trước khi đổ ra vịnh Bắc Bộ.", "label": "S"}
+{"claim": "Phú Quốc thuộc tỉnh Kiên Giang.", "evidence": "Phú Quốc là hòn đảo lớn nhất Việt Nam, thuộc tỉnh Kiên Giang. Đảo nằm trong vịnh Thái Lan, gần biên giới Campuchia.", "label": "S"}
+{"claim": "Mùa mưa ở Thành phố Hồ Chí Minh bắt đầu từ tháng 5.", "evidence": "Thành phố Hồ Chí Minh có hai mùa rõ rệt. Mùa mưa từ tháng 5 đến tháng 11, còn mùa khô từ tháng 12 đến tháng 4 năm sau.", "label": "S"}
+{"claim": "Vịnh Hạ Long nằm ở tỉnh Quảng Ninh.", "evidence": "Vịnh Hạ Long là một vịnh nhỏ thuộc phần bờ tây vịnh Bắc Bộ. Vịnh nằm ở tỉnh Quảng Ninh, cách Hà Nội khoảng 170 km.", "label": "S"}
+{"claim": "Dân số Việt Nam tăng trong năm 2023.", "evidence": "Theo Tổng cục Thống kê, dân số Việt Nam năm 2023 đạt khoảng 100,3 triệu người. Con số này tăng gần 0,8 triệu người so với năm trước.", "label": "S"}
+{"claim": "Hà Nội có ga tàu điện ngầm dài nhất Đông Nam Á.", "evidence": "Hà Nội nằm ở miền Bắc, Việt Nam. Cụ thể, Hà Nội nằm về phía tây bắc, thuộc trung tâm vùng đồng bằng châu thổ sông Hồng.", "label": "N"}
+{"claim": "Đà Lạt có nhiều trường đại học nhất Việt Nam.", "evidence": "Đà Lạt là thành phố thuộc tỉnh Lâm Đồng, nằm trên cao nguyên Lâm Viên. Thành phố ở độ cao khoảng 1.500 mét so với mực nước biển.", "label": "N"}
+{"claim": "Phú Quốc đón 10 triệu khách du lịch năm 2023.", "evidence": "Phú Quốc là hòn đảo lớn nhất Việt Nam, thuộc tỉnh Kiên Giang. Đảo nằm trong vịnh Thái Lan, gần biên giới Campuchia.", "label": "N"}
+{"claim": "Vịnh Hạ Long có hơn 5.000 hòn đảo.", "evidence": "Vịnh Hạ Long là một vịnh nhỏ thuộc phần bờ tây vịnh Bắc Bộ. Vịnh nằm ở tỉnh Quảng Ninh, cách Hà Nội khoảng 170 km.", "label": "N"}

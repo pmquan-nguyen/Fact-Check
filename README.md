@@ -17,7 +17,7 @@ project *VietFact*.
   bge-reranker-v2-m3 keeps the 8 most relevant windows
       ▼
   verifier per window ─► p(Supported), p(Refuted), p(NEI)
-      │   vi: ViFactCheck (cafebert-ViFactCheck-GE)
+      │   vi: ViFactCheck (mean of cafebert + velectra-base GE)
       │   en: MiniCheck-Flan-T5-Large + DeBERTa-v3-large NLI
       ▼
   aggregate (max, weighted by relevance and source) ─► TRUE / FALSE / NOT_GIVEN + citations [n]
@@ -78,6 +78,36 @@ Open **http://localhost:8000**. The models load in the background when the serve
 first check can take longer. From then on the models run **offline** (`HF_HUB_OFFLINE=1`): only
 web search and page fetching use the network.
 
+**Stop the site.** Three things can be running, and each stops on its own:
+
+1. **The website and models** (uvicorn on port 8000). In the terminal where `./run.sh` runs, press
+   **Ctrl+C**. This frees the memory the models were using. If you closed that terminal and the
+   port is still taken, find and stop the process:
+
+   ```bash
+   lsof -ti tcp:8000 | xargs kill
+   ```
+
+2. **SearXNG** (the Docker container on port 8888). `./run.sh` starts it but Ctrl+C does not stop
+   it, and it starts again with Docker Desktop. Stop it from the `Fact-Check` folder:
+
+   ```bash
+   docker compose stop
+   ```
+
+   `docker compose down` also removes the container (`./run.sh` recreates it next time). You can
+   then quit Docker Desktop from its menu-bar icon.
+
+3. **Ollama** (only if you installed it). Unload Qwen3 8B to free its ~6 GB, or quit the Ollama
+   app from its menu-bar icon to stop the server too:
+
+   ```bash
+   ollama stop qwen3:8b
+   ```
+
+If you ran the frontend dev server (`npm run dev`, port 3000), press Ctrl+C in its terminal as well.
+To start again later, just run `./run.sh`; setup is not needed again.
+
 **Optional: readable answers from Qwen3 8B.** Install the native Ollama app (not Docker, which
 has no GPU access on macOS), pull the model, then tick "Write the answer with Qwen3 8B" on the page:
 
@@ -124,8 +154,46 @@ these stages, and the page shows them live:
    | the larger of S, R ≥ τ, but the gap is under δ | **Not Given**, sources disagree (both sides cited) |
    | neither reaches τ | **Not Given**, no decisive evidence |
 
+   **What each symbol means**
+
+   | Symbol | Meaning | Where it comes from |
+   |---|---|---|
+   | *i* | One evidence window (1–3 sentences from one page). Up to 8 per check. | stage 4–5 |
+   | *rᵢ* | **Relevance**: how much window *i* is about the hypothesis, 0 (unrelated) to 1 (on topic). It says nothing about true or false. | `bge-reranker-v2-m3` |
+   | *cᵢ* | **Source weight**: 1.0 if the page's domain is on the allowlist of established sites, 0.7 for any other site. | `ALLOWLIST` in `backend/config.py` |
+   | *pᵢ(S)*, *pᵢ(R)*, *pᵢ(N)* | The verifier's probabilities that window *i* **S**upports, **R**efutes, or gives **N**ot enough info about the hypothesis. They add up to 1. | stage 6 |
+   | *rᵢ cᵢ pᵢ(S)* | The window's **weighted support**: a strong "Supported" only counts fully if the window is on topic *and* from a trusted site. | product of the three |
+   | **S** | The strongest weighted support among all windows (the max over *i*). | `aggregate.py` |
+   | **R** | The strongest weighted refutation among all windows. | `aggregate.py` |
+   | τ (tau) | **Threshold**: how strong S or R must be to count as decisive. Default 0.6 (`TAU`). | `config.py` |
+   | δ (delta) | **Margin**: how far the winner must be ahead of the other side. Default 0.15 (`DELTA`). | `config.py` |
+
+   Multiplying means every factor must be high. A window the verifier is 95% sure of
+   (*p*(S) = 0.95) but that is barely on topic (*r* = 0.3) only gives 0.3 × 1.0 × 0.95 = 0.29,
+   well under τ. The same certainty from a little-known blog with perfect relevance gives
+   1 × 0.7 × 0.95 = 0.67, just over τ; so a non-allowlisted source needs *r · p* ≥ 0.86 to decide alone.
+
+   **A worked example.** Hypothesis: "Hà Nội là thủ đô của Việt Nam".
+
+   | Window | Source | *r* | *c* | *p*(S) | *p*(R) | *r·c·p*(S) | *r·c·p*(R) |
+   |---|---|---|---|---|---|---|---|
+   | 1 | vnexpress.net (allowlist) | 0.90 | 1.0 | 0.85 | 0.10 | **0.765** | 0.090 |
+   | 2 | a personal blog | 0.80 | 0.7 | 0.05 | 0.90 | 0.028 | **0.504** |
+   | 3 | wikipedia.org (allowlist) | 0.40 | 1.0 | 0.70 | 0.10 | 0.280 | 0.040 |
+
+   S = max(0.765, 0.028, 0.280) = 0.765 and R = max(0.090, 0.504, 0.040) = 0.504. S ≥ 0.6, and
+   S − R = 0.261 ≥ 0.15, so the answer is **True** with confidence 0.765, citing window 1.
+   If the blog had been on the allowlist (*c* = 1.0), R would be 0.72: both sides over τ and only
+   0.045 apart, so the answer would become **Not Given (sources disagree)** and both windows would be cited.
+
    The max, not the mean, is deliberate: one clear sentence from a good source is enough, and many
-   unrelated sentences must not water it down. Confidence is the winning score (S, R, or 1 − max(S, R)).
+   unrelated sentences must not water it down (the mean of window 1 with five off-topic windows at
+   0.05 would be 0.17, under τ). Confidence is the winning score (S, R, or 1 − max(S, R)).
+
+   **Number check.** Before weighting, a window that does not state every number in the hypothesis
+   (a year, a height, a count) has its *p*(S) moved to *p*(N): a page about Hồ Chí Minh with no
+   year cannot support "mất năm 1965". *p*(R) is kept, since a different year does refute it
+   (`ground_numbers` in `backend/aggregate.py`).
 8. **Answer.** A template, or Qwen3 8B, writes 2–4 sentences ending in citation markers like `[1]`.
    The language model only sees the verdict and the cited windows and never decides the label. The
    backend removes any `[n]` that is not a real citation.
@@ -170,7 +238,7 @@ Every model below runs locally with PyTorch on the Mac GPU (MPS) or, for the opt
 
 | Role | Model | Size | Output |
 |---|---|---|---|
-| Vietnamese verifier | [`BaoNhan/cafebert-ViFactCheck-GE`](https://huggingface.co/BaoNhan/cafebert-ViFactCheck-GE) | BERT-family encoder | Supported / Refuted / NEI |
+| Vietnamese verifier | [`BaoNhan/cafebert-ViFactCheck-GE`](https://huggingface.co/BaoNhan/cafebert-ViFactCheck-GE) + [`BaoNhan/velectra-base-ViFactCheck-GE`](https://huggingface.co/BaoNhan/velectra-base-ViFactCheck-GE), probabilities averaged | BERT-family encoders | Supported / Refuted / NEI |
 | English verifier | [`lytang/MiniCheck-Flan-T5-Large`](https://huggingface.co/lytang/MiniCheck-Flan-T5-Large) | 770M | p(supported) |
 | English: refuted vs not given | [`MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli`](https://huggingface.co/MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli) | ~435M | entailment / neutral / contradiction |
 | Evidence reranker (vi + en) | [`BAAI/bge-reranker-v2-m3`](https://huggingface.co/BAAI/bge-reranker-v2-m3) | ~568M | relevance 0–1 |
@@ -188,7 +256,8 @@ card (macro-F1 0.892) and ties for the best score on the paraphrase probe (0.958
 (gold evidence) checkpoint, trained on a claim paired with a short evidence passage, which is
 exactly what the pipeline feeds it after reranking; FC (full context) checkpoints expect whole
 articles. It reads raw Vietnamese, so no word segmentation is needed. `velectra-base` scored about
-the same and is about 3× faster, so it is the fallback (`VI_MODEL=BaoNhan/velectra-base-ViFactCheck-GE ./run.sh`).
+the same and is about 3× faster. The site averages the two (see [Results](#results-so-far)); to run one
+model, set `VI_MODEL=BaoNhan/cafebert-ViFactCheck-GE ./run.sh`.
 `bn-newsbert` looked strong on the HF splits but fell to 0.691 on the probe, calling 5 of 8 true
 paraphrases False, so it is not used.
 
@@ -202,6 +271,36 @@ contradiction and neutral:
 $$p(S) = p_{\text{MiniCheck}}, \quad p(R) = (1 - p(S))\,\frac{c}{c + n}, \quad p(N) = (1 - p(S))\,\frac{n}{c + n}$$
 
 where *c* and *n* are DeBERTa's contradiction and neutral probabilities. Both models stay under 1B.
+
+**Experimental: Qwen3 8B as an LLM judge (`backend/verifiers/llm_judge.py`).** On real web
+windows the Vietnamese classifiers are close to chance (see [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md)),
+so an LLM is being tried as the verifier in stage 6. It is a drop-in replacement for the
+classifier, *not* a second opinion on the final answer, and **the site does not use it yet**.
+For each window it works like this:
+
+1. **Prompt.** Ollama's `/api/chat` gets a fixed system message and one user message,
+   `Claim: <hypothesis>` + `Passage: <window>`. The system message defines the three labels and
+   tells the model to use only the passage, not its own knowledge:
+   SUPPORTED if the passage says the claim is true (every number, date, place and name must
+   match); REFUTED if the passage says something that cannot be true at the same time
+   (a different place, date or number, or the opposite fact); NOT_ENOUGH_INFO otherwise.
+2. **Constrained reply.** Ollama's structured output forces the reply to be exactly
+   `{"label": "SUPPORTED" | "REFUTED" | "NOT_ENOUGH_INFO"}`, so there is nothing to parse
+   loosely. Temperature 0 and no "thinking" make the same window always get the same label.
+   Anything unexpected falls back to NOT_ENOUGH_INFO.
+3. **Label → probabilities.** The aggregation needs *p*(S), *p*(R), *p*(N), not just a label.
+   Ollama returns the log-probability of the top 5 candidates for each generated token. The judge
+   finds the token where the label is written (e.g. `SUP`, `REF`, `NOT`), turns each
+   candidate's log-probability into a probability with exp(), and divides by their sum. If the model
+   chose SUPPORTED with 0.80 and REFUTED was the runner-up at 0.20, the window gets
+   *p*(S) = 0.80, *p*(R) = 0.20, *p*(N) = 0. If log-probabilities are missing (or disagree with
+   the label), the chosen label gets 0.9 and the other two 0.05 each.
+4. **Same aggregation.** These probabilities go into *rᵢ cᵢ pᵢ* and the τ / δ rule above exactly
+   like the classifier's, so the LLM labels windows but never picks the final answer directly.
+   Windows are judged 4 at a time in parallel.
+
+This is different from step 8, where Qwen3 only *writes* the explanation after the verdict is
+fixed. Whether the judge beats the classifiers on `eval/probe_vi_web.jsonl` has not been measured yet.
 
 **Reranker: `bge-reranker-v2-m3`.** One multilingual cross-encoder covers both languages, and it
 reads the hypothesis and the window together, which ranks evidence better than word overlap alone.
@@ -225,7 +324,7 @@ reported in [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md). The raw prediction f
 
 | Checkpoint (`BaoNhan/…-ViFactCheck-GE`) | Model card held-out F1 ¹ | Probe F1 (24) | HF dev F1 (723) | HF test F1 (1,447) | ms / pair |
 |---|---|---|---|---|---|
-| **cafebert** (default) | **0.892** | **0.958** | 0.947 | 0.952 | 9.2 |
+| **cafebert** | **0.892** | **0.958** | 0.947 | 0.952 | 9.2 |
 | velectra-base | 0.862 | **0.958** | **0.949** | **0.956** | 2.8 |
 | bn-newsbert | 0.860 | 0.691 | 0.923 | 0.936 | 9.1 |
 | vibert-base-cased | 0.748 | 0.665 | 0.860 | 0.881 | 3.6 |
@@ -236,6 +335,25 @@ reported in [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md). The raw prediction f
 ¹ Copied from each model card (its published seed), not measured here. The HF dev and test scores
 are about 0.06 higher than the card scores for every model, which fits the training-overlap
 caveat in [Dataset](#dataset). The card and probe columns are the fairer guide.
+
+
+**Default: the mean of cafebert and velectra.** A live check of "Hà Nội ở miền Nam" (19 Dec 2026)
+showed that a single model can flip a contradiction to Supported when the evidence runs to two
+sentences: cafebert reads "Hà Nội nằm ở miền Bắc … Cụ thể, …" as supporting "miền Nam" at 1.00.
+A second probe, [`eval/probe_vi_long.jsonl`](eval/probe_vi_long.jsonl) (20 hand-written pairs with
+2-sentence evidence and swapped places, months or directions), tests this:
+
+| Verifier | Probe F1 (24) | Long-evidence probe F1 (20) | HF dev F1 (723) |
+|---|---|---|---|
+| cafebert | 0.958 | 0.917 | 0.947 |
+| velectra-base | 0.958 | 0.891 | 0.949 |
+| bn-newsbert | 0.691 | 0.774 | 0.923 |
+| **cafebert + velectra (mean)** | **0.958** | **0.958** | **0.964** |
+| all three (mean) | 0.958 | 0.958 | 0.955 |
+
+The mean of the two is best on all three sets and adds about 3 ms per pair. `VI_MODEL` takes one
+model id or several joined by commas. Both probes were written by hand and are small, so read them
+as sanity checks.
 
 **What the numbers show**
 
@@ -342,7 +460,8 @@ Fact-Check/
 │   ├── rerank.py              bge-reranker-v2-m3
 │   ├── verifiers/
 │   │   ├── vi_vifactcheck.py  ViFactCheck GE checkpoints
-│   │   └── en_minicheck_nli.py MiniCheck + DeBERTa NLI
+│   │   ├── en_minicheck_nli.py MiniCheck + DeBERTa NLI
+│   │   └── llm_judge.py       experimental Qwen3 8B judge (not wired in yet)
 │   ├── aggregate.py           S, R, the decision rule and citations
 │   ├── writer.py              template or Ollama answer, [n] check
 │   ├── models.py              loads the models once (or stubs)
