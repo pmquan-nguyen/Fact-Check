@@ -50,13 +50,23 @@ def new_id() -> str:
     return f"chk_{int(time.time() * 1000):x}{secrets.token_hex(3)}"
 
 
-def _year_warning(hypothesis: str, citations: list[dict], lang: str) -> str | None:
+WARNINGS = {
+    "stub": {"en": "Stub models are on (FACTCHECK_MODELS=stub): this verdict is a placeholder, not a fact-check.",
+             "vi": "Đang dùng mô hình giả (FACTCHECK_MODELS=stub): kết luận này chỉ là minh hoạ, không phải kiểm chứng thật."},
+    "no_hits": {"en": "Web search returned no results.",
+                "vi": "Tìm kiếm web không trả về kết quả nào."},
+    "no_pages": {"en": "No search result could be read (blocked, paywalled or timed out).",
+                 "vi": "Không đọc được kết quả tìm kiếm nào (bị chặn, cần trả phí hoặc quá thời gian)."},
+    "old_sources": {"en": "Every source is older than the date in the hypothesis.",
+                    "vi": "Mọi nguồn đều cũ hơn mốc thời gian trong giả thuyết."},
+}
+
+
+def _sources_too_old(hypothesis: str, citations: list[dict]) -> bool:
     years = [int(y) for y in re.findall(r"\b(19\d\d|20\d\d)\b", hypothesis)]
     dated = [c["published"][:4] for c in citations if c["published"][:4].isdigit()]
-    if years and citations and len(dated) == len(citations) and all(int(y) < max(years) for y in dated):
-        return ("Mọi nguồn đều cũ hơn mốc thời gian trong giả thuyết." if lang == "vi"
-                else "Every source is older than the date in the hypothesis.")
-    return None
+    return bool(years and citations and len(dated) == len(citations)
+                and all(int(y) < max(years) for y in dated))
 
 
 class Pipeline:
@@ -136,41 +146,47 @@ class Pipeline:
         # 7. explanation
         await emit("stage", {"stage": "writing"})
         t = time.perf_counter()
-        explanation, writer_name = None, "template"
+        # Written in both languages so the page can switch; the hypothesis' language is the main one.
+        langs = (lang, "en" if lang == "vi" else "vi")
+        explanations: dict[str, str] = {}
         if req.explain_with_llm:
-            explanation = await writer.ollama_answer(self.client, req.hypothesis, v.answer,
-                                                     v.reason, v.citations, lang)
-            if explanation:
-                writer_name = settings.ollama_model
-        if not explanation:
-            explanation = writer.template(v.answer, v.reason, v.citations, v.checked_not_decisive, lang)
+            texts = await asyncio.gather(*(writer.ollama_answer(
+                self.client, req.hypothesis, v.answer, v.reason, v.citations, l) for l in langs))
+            explanations = {l: x for l, x in zip(langs, texts) if x}
+        writer_name = settings.ollama_model if lang in explanations else "template"
+        for l in langs:
+            if l not in explanations:
+                explanations[l] = writer.template(v.answer, v.reason, v.citations,
+                                                  v.checked_not_decisive, l)
+        explanation = explanations[lang]
         timing["write"] = int((time.perf_counter() - t) * 1000)
         timing["total"] = int((time.perf_counter() - t0) * 1000)
 
-        warnings = []
+        keys = []
         if self.models.kind == "stub":
-            warnings.append("Stub models are on (FACTCHECK_MODELS=stub): this verdict is a placeholder, not a fact-check.")
+            keys.append("stub")
         if not hits:
-            warnings.append("Web search returned no results.")
+            keys.append("no_hits")
         elif not pages:
-            warnings.append("No search result could be read (blocked, paywalled or timed out).")
-        yw = _year_warning(req.hypothesis, v.citations, lang)
-        if yw:
-            warnings.append(yw)
+            keys.append("no_pages")
+        if _sources_too_old(req.hypothesis, v.citations):
+            keys.append("old_sources")
+        warnings_by_lang = {l: [WARNINGS[k][l] for k in keys] for l in ("vi", "en")}
+        warnings = warnings_by_lang[lang]
 
         result = {
             "id": new_id(),
             "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "hypothesis": req.hypothesis, "language": lang,
             "answer": v.answer, "reason": v.reason, "confidence": v.confidence,
-            "S": v.S, "R": v.R, "explanation": explanation,
+            "S": v.S, "R": v.R, "explanation": explanation, "explanations": explanations,
             "citations": v.citations, "checked_not_decisive": v.checked_not_decisive,
             "queries": queries,
             "models": {**self.models.names(lang), "writer": writer_name,
                        **({"verifier": f"{settings.judge_model} (thinking, top {settings.deep_windows})"}
                           if req.deep and self.models.kind == "real" else {})},
             "thresholds": {"tau": settings.tau, "delta": settings.delta},
-            "timing_ms": timing, "warnings": warnings,
+            "timing_ms": timing, "warnings": warnings, "warnings_by_lang": warnings_by_lang,
         }
         self.store.save_check(result)
         return result

@@ -1,3 +1,4 @@
+export type Lang = "vi" | "en";
 export type Answer = "TRUE" | "FALSE" | "NOT_GIVEN";
 export type Reason = "supported_by_evidence" | "contradicted_by_evidence" | "no_decisive_evidence" | "sources_disagree";
 export type Scores = { S: number; R: number; N: number };
@@ -12,6 +13,7 @@ export type Checked = {
 export type Result = {
   id: string; created_at: string; hypothesis: string; language: "vi" | "en";
   answer: Answer; reason: Reason; confidence: number; S: number; R: number; explanation: string;
+  explanations?: Partial<Record<Lang, string>>; warnings_by_lang?: Partial<Record<Lang, string[]>>;
   citations: Citation[]; checked_not_decisive: Checked[]; queries: string[];
   models: Record<string, string>; thresholds: Record<string, number>; timing_ms: Record<string, number>;
   warnings: string[];

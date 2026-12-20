@@ -79,7 +79,8 @@ def test_verify_stream_true_with_citation(client):
     assert c["domain"] == "chinhphu.vn" and c["stance"] == "SUPPORTS"
     assert "thủ đô" in c["evidence"] and c["published"] == "2025-03-02"
     assert "[1]" in res["explanation"]
-    assert any("Stub models" in w for w in res["warnings"])
+    assert any("Stub models" in w for w in res["warnings_by_lang"]["en"])
+    assert any("mô hình giả" in w for w in res["warnings"])
 
     # stored in history, and feedback can be attached
     items = client.get("/api/history").json()["items"]
@@ -125,3 +126,14 @@ def test_deep_mode_reads_only_the_top_windows(client):
         "hypothesis": "Hà Nội không phải là thủ đô của Việt Nam", "language": "vi", "deep": True}).json()
     assert body["answer"] == "FALSE"
     assert len(body["citations"]) + len(body["checked_not_decisive"]) <= settings.deep_windows
+
+
+def test_answer_is_written_in_both_languages(client):
+    body = client.post("/api/verify?stream=false", json={
+        "hypothesis": "Hà Nội là thủ đô của Việt Nam", "language": "vi"}).json()
+    ex = body["explanations"]
+    assert set(ex) == {"vi", "en"} and ex["vi"] == body["explanation"]
+    assert ex["vi"].startswith("Bằng chứng") and ex["en"].startswith("The evidence")
+    assert "[1]" in ex["en"]
+    w = body["warnings_by_lang"]
+    assert w["vi"] == body["warnings"] and any("Stub models" in x for x in w["en"])

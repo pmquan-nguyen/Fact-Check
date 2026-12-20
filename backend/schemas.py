@@ -67,7 +67,8 @@ class VerifyResult(BaseModel):
     confidence: float
     S: float
     R: float
-    explanation: str
+    explanation: str              # in `language`, the hypothesis' language
+    explanations: dict[str, str] = {}   # {"vi": ..., "en": ...}, for the language switch
     citations: list[Citation]
     checked_not_decisive: list[Checked]
     queries: list[str]
@@ -75,6 +76,7 @@ class VerifyResult(BaseModel):
     thresholds: dict[str, float]
     timing_ms: dict[str, int]
     warnings: list[str] = []
+    warnings_by_lang: dict[str, list[str]] = {}
 
 
 class FeedbackRequest(BaseModel):

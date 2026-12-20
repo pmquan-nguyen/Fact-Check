@@ -274,7 +274,9 @@ these stages, and the page shows them live:
    (a year, a height, a count) has its *p*(S) moved to *p*(N): a page about Hồ Chí Minh with no
    year cannot support "mất năm 1965". *p*(R) is kept, since a different year does refute it
    (`ground_numbers` in `backend/aggregate.py`).
-8. **Answer.** A template, or Qwen3 8B, writes 2–4 sentences ending in citation markers like `[1]`.
+8. **Answer.** A template, or Qwen3 8B, writes 2–4 sentences ending in citation markers like `[1]`,
+   in both Vietnamese and English (Qwen3 writes the two versions in parallel; a version it fails
+   to write falls back to the template).
    The language model only sees the verdict and the cited windows and never decides the label. The
    backend removes any `[n]` that is not a real citation.
 
@@ -527,7 +529,10 @@ choose how many sources to cite (3 to 10), and press **Check** (or ⌘↵). A pr
 Searching, Reading pages, Verifying and Writing answer. The result card shows the answer, the
 confidence, the explanation with `[n]` markers, and the numbered citations: title, domain,
 publish date, the exact evidence window, whether it supports or contradicts, and its score. You can
-mark each answer Agree or Disagree. **History** reopens past checks (stored in `data/factcheck.sqlite`),
+mark each answer Agree or Disagree.
+The **Tiếng Việt / English** switch on the result card shows the answer, its labels and warnings in
+either language, whatever language the hypothesis was in. It starts in the hypothesis' language.
+The evidence quotes are never translated: they stay the exact text the verifier scored. **History** reopens past checks (stored in `data/factcheck.sqlite`),
 and **About** shows the models and whether SearXNG and Ollama are running.
 
 **The API** (FastAPI, interactive docs at http://localhost:8000/docs):
@@ -546,7 +551,8 @@ curl -s -X POST 'http://localhost:8000/api/verify?stream=false' -H 'Content-Type
 
 The reply has `answer` (TRUE, FALSE, NOT_GIVEN), `reason` (supported_by_evidence,
 contradicted_by_evidence, no_decisive_evidence, sources_disagree), `confidence`, `explanation`,
-`citations` (url, title, domain, published, retrieved_at, evidence, stance, scores, relevance),
+`explanations` (the answer in both languages, `{"vi": ..., "en": ...}`; `explanation` is the one
+in the hypothesis' language), `citations` (url, title, domain, published, retrieved_at, evidence, stance, scores, relevance),
 `checked_not_decisive`, `queries`, `models` and `timing_ms`.
 
 **Settings** are environment variables, all optional (see `backend/config.py`): `VI_MODEL`, `TAU`,
