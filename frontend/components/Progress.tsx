@@ -7,7 +7,7 @@ const STAGES: { key: Stage; label: string }[] = [
   { key: "writing", label: "Writing answer" },
 ];
 
-export default function Progress({ stage, done, sources }: { stage: Stage | null; done: boolean; sources: { url: string; title: string }[] }) {
+export default function Progress({ stage, done, sources, deep = false }: { stage: Stage | null; done: boolean; sources: { url: string; title: string }[]; deep?: boolean }) {
   const at = stage ? STAGES.findIndex((s) => s.key === stage) : -1;
   const pct = done ? 100 : Math.max(5, ((at + 0.5) / STAGES.length) * 100);
   return (
@@ -18,7 +18,7 @@ export default function Progress({ stage, done, sources }: { stage: Stage | null
       <ol className="mt-3 grid grid-cols-4 gap-2 text-xs">
         {STAGES.map((s, i) => (
           <li key={s.key} className={i < at || done ? "text-slate-500" : i === at ? "font-semibold text-sky-700" : "text-slate-300"}>
-            {i < at || done ? "✓ " : ""}{s.label}
+            {i < at || done ? "✓ " : ""}{s.label}{deep && s.key === "verifying" ? " (deep, ~1–2 min)" : ""}
           </li>
         ))}
       </ol>

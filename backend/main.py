@@ -154,7 +154,9 @@ async def health(request: Request):
                    "load_error": request.app.state.preload["error"]},
         "searxng": {"url": settings.searxng_url, "ok": searx_ok},
         "ollama": {"url": settings.ollama_url, "ok": ollama_ok, "model": settings.ollama_model,
-                   "model_pulled": settings.ollama_model in names},
+                   "model_pulled": settings.ollama_model in names,
+                   "judge_model": settings.judge_model,
+                   "judge_pulled": settings.judge_model in names},
         "thresholds": {"tau": settings.tau, "delta": settings.delta},
     }
 

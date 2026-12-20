@@ -13,6 +13,7 @@ export default function CheckPage() {
   const [language, setLanguage] = useState<VerifyInput["language"]>("auto");
   const [maxSources, setMaxSources] = useState(5);
   const [llm, setLlm] = useState(false);
+  const [deep, setDeep] = useState(false);
   const [running, setRunning] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [sources, setSources] = useState<{ url: string; title: string }[]>([]);
@@ -37,7 +38,7 @@ export default function CheckPage() {
     abort.current = new AbortController();
     setRunning(true); setStage("searching"); setSources([]); setResult(null); setError(null);
     window.history.replaceState(null, "", "/");
-    await verify({ hypothesis: text, language, max_sources: maxSources, explain_with_llm: llm }, {
+    await verify({ hypothesis: text, language, max_sources: maxSources, explain_with_llm: llm, deep }, {
       onStage: setStage,
       onSource: (s) => setSources((x) => [...x, s]),
       onResult: (r) => { setResult(r); window.history.replaceState(null, "", `/?id=${r.id}`); },
@@ -88,6 +89,11 @@ export default function CheckPage() {
               onChange={(e) => setMaxSources(Math.min(10, Math.max(3, Number(e.target.value) || 5)))}
               className="w-20 rounded-lg border border-slate-300 px-2 py-1.5" />
           </label>
+          <label className="flex items-center gap-2"
+            title="Qwen3 4B reasons step by step over the 3 most relevant passages. Much more accurate on web text, but takes about 1 to 2 minutes. Needs the Ollama app with qwen3:4b pulled.">
+            <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />
+            <span>Deep verification <span className="text-slate-400">(Qwen3 thinking, ~1–2 min)</span></span>
+          </label>
           <label className="flex items-center gap-2" title="Needs the Ollama app with qwen3:8b pulled">
             <input type="checkbox" checked={llm} onChange={(e) => setLlm(e.target.checked)} />
             <span>Write the answer with Qwen3 8B (Ollama)</span>
@@ -106,7 +112,7 @@ export default function CheckPage() {
         </div>
       </form>
 
-      {(running || (stage && !result && !error)) && <Progress stage={stage} done={!running} sources={sources} />}
+      {(running || (stage && !result && !error)) && <Progress stage={stage} done={!running} sources={sources} deep={deep} />}
       {error && <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
       {result && <ResultCard key={result.id} r={result} />}
     </div>

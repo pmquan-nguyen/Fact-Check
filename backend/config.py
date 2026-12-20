@@ -2,7 +2,8 @@
 
     SEARXNG_URL     http://localhost:8888      self-hosted SearXNG (docker-compose.yml)
     OLLAMA_URL      http://localhost:11434     native Ollama app, only for the optional writer
-    OLLAMA_MODEL    qwen3:8b
+    OLLAMA_MODEL    qwen3:8b                   writer
+    JUDGE_MODEL     qwen3:4b                   deep verification (thinking mode)
     FACTCHECK_DB    data/factcheck.sqlite      history, page cache, feedback
     FACTCHECK_MODELS real | stub               stub = keyword-overlap fakes, for UI work and tests
     VI_MODEL        BaoNhan/cafebert-ViFactCheck-GE,BaoNhan/velectra-base-ViFactCheck-GE
@@ -41,6 +42,8 @@ class Settings:
     searxng_url: str = os.getenv("SEARXNG_URL", "http://localhost:8888").rstrip("/")
     ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen3:8b")
+    judge_model: str = os.getenv("JUDGE_MODEL", "qwen3:4b")
+    deep_windows: int = 3         # windows the deep judge reads (about 25 s each on an M5)
     db_path: Path = Path(os.getenv("FACTCHECK_DB", "data/factcheck.sqlite"))
     models: str = os.getenv("FACTCHECK_MODELS", "real").lower()
     vi_model: str = os.getenv(

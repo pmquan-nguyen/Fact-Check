@@ -249,8 +249,14 @@ Every model is close to chance on real web windows. All of them, mDeBERTa includ
 "Hà Nội nằm ở miền Bắc …" as supporting "Hà Nội ở miền Nam", and several read the true death
 date "2/9/1969" as refuting "mất năm 1969". mDeBERTa's small gain on the web set is 4 to 6 rows
 of 42, while it is 5× slower and far weaker on ViFactCheck, so it was not added. Small
-encoder classifiers do not reliably check Vietnamese web text; a stronger judge (for example
-an LLM such as Qwen3 8B reading each window) is the next thing to measure.
+encoder classifiers do not reliably check Vietnamese web text.
+
+**LLM judge** ([`backend/verifiers/llm_judge.py`](../backend/verifiers/llm_judge.py)): Qwen3 4B
+through Ollama labels each window, temperature 0, JSON output with a one-line reason first.
+Without thinking it scores 0.740 on the web set (1.5 s per window); in thinking mode 0.970
+(41/42, about 27 s per window). The site offers thinking mode on the top 3 windows as
+"Deep verification" (`"deep": true`). Qwen3 8B was not measured: its download kept failing.
+
 
 ## 6. Optional now, needed in v3: Ollama + Qwen3 8B
 

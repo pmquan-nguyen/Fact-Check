@@ -22,7 +22,7 @@ class RealModels:
 
     def __init__(self, vi_model: str = settings.vi_model):
         self.vi_model = vi_model
-        self._vi = self._en = self._rr = None
+        self._vi = self._en = self._rr = self._judge = None
         self._load_lock = threading.Lock()
         self.infer_lock = threading.Lock()   # one forward pass at a time on the GPU
 
@@ -37,6 +37,15 @@ class RealModels:
                 from backend.verifiers.en_minicheck_nli import EnglishVerifier
                 self._en = EnglishVerifier()
             return self._en
+
+    def judge(self):
+        """Deep verification: Qwen3 in thinking mode through Ollama (nothing to load here)."""
+        with self._load_lock:
+            if self._judge is None:
+                from backend.verifiers.llm_judge import LLMJudge
+                self._judge = LLMJudge(model=settings.judge_model, think=True,
+                                       workers=settings.deep_windows, timeout=240)
+            return self._judge
 
     def reranker(self):
         with self._load_lock:
@@ -116,6 +125,9 @@ class StubModels:
 
     def reranker(self):
         return self._r
+
+    def judge(self):
+        return self._v
 
     def count_tokens(self, lang: str):
         return approx_tokens

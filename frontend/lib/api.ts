@@ -2,7 +2,7 @@ import type { HistoryItem, Result, Stage } from "./types";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-export type VerifyInput = { hypothesis: string; language: "auto" | "vi" | "en"; max_sources: number; explain_with_llm: boolean };
+export type VerifyInput = { hypothesis: string; language: "auto" | "vi" | "en"; max_sources: number; explain_with_llm: boolean; deep: boolean };
 export type Handlers = {
   onStage: (s: Stage) => void;
   onSource: (s: { url: string; title: string }) => void;

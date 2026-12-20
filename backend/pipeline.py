@@ -107,9 +107,22 @@ class Pipeline:
                 rel = await self._infer(self.models.reranker().score, req.hypothesis,
                                         [w.text for w in windows])
                 top = sorted(zip(windows, rel), key=lambda t: t[1], reverse=True)[: settings.top_windows]
-                verifier = await asyncio.to_thread(self.models.verifier, lang)
-                probs = await self._infer(verifier.predict, [req.hypothesis] * len(top),
-                                          [w.text for w, _ in top])
+                claims = [req.hypothesis] * len(top)
+                if req.deep:
+                    # Deep verification: the LLM reasons over the few most relevant windows.
+                    # It runs in Ollama, so it does not take the GPU lock of the encoders.
+                    top = top[: settings.deep_windows]
+                    try:
+                        probs = await asyncio.to_thread(self.models.judge().predict, claims[: len(top)],
+                                                        [w.text for w, _ in top])
+                    except httpx.HTTPError as e:
+                        raise PipelineError(
+                            "judge_unavailable",
+                            f"Deep verification needs the Ollama app running with {settings.judge_model} "
+                            f"pulled (ollama pull {settings.judge_model}). ({type(e).__name__})") from e
+                else:
+                    verifier = await asyncio.to_thread(self.models.verifier, lang)
+                    probs = await self._infer(verifier.predict, claims, [w.text for w, _ in top])
                 for (w, r), p in zip(top, probs):
                     p = ground_numbers(req.hypothesis, w.text, p)
                     pg = pages[w.page]
@@ -153,7 +166,9 @@ class Pipeline:
             "S": v.S, "R": v.R, "explanation": explanation,
             "citations": v.citations, "checked_not_decisive": v.checked_not_decisive,
             "queries": queries,
-            "models": {**self.models.names(lang), "writer": writer_name},
+            "models": {**self.models.names(lang), "writer": writer_name,
+                       **({"verifier": f"{settings.judge_model} (thinking, top {settings.deep_windows})"}
+                          if req.deep and self.models.kind == "real" else {})},
             "thresholds": {"tau": settings.tau, "delta": settings.delta},
             "timing_ms": timing, "warnings": warnings,
         }

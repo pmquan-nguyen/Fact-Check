@@ -26,16 +26,18 @@ project *VietFact*.
 ## Contents
 
 1. [Quick start](#quick-start)
-2. [How it works](#how-it-works)
-3. [Dataset](#dataset)
-4. [Models and why each was chosen](#models-and-why-each-was-chosen)
-5. [Results so far](#results-so-far)
-6. [Using the site and the API](#using-the-site-and-the-api)
-7. [Evaluation](#evaluation)
-8. [Project structure](#project-structure)
-9. [Limitations](#limitations)
-10. [Status and roadmap](#status-and-roadmap)
-11. [References](#references)
+2. [Check that the local models are running](#check-that-the-local-models-are-running)
+3. [How it works](#how-it-works)
+4. [Deep verification](#deep-verification)
+5. [Dataset](#dataset)
+6. [Models and why each was chosen](#models-and-why-each-was-chosen)
+7. [Results so far](#results-so-far)
+8. [Using the site and the API](#using-the-site-and-the-api)
+9. [Evaluation](#evaluation)
+10. [Project structure](#project-structure)
+11. [Limitations](#limitations)
+12. [Status and roadmap](#status-and-roadmap)
+13. [References](#references)
 
 ## Quick start
 
@@ -105,6 +107,12 @@ web search and page fetching use the network.
    ollama stop qwen3:8b
    ```
 
+   After deep verification, unload the judge the same way:
+
+   ```bash
+   ollama stop qwen3:4b
+   ```
+
 If you ran the frontend dev server (`npm run dev`, port 3000), press Ctrl+C in its terminal as well.
 To start again later, just run `./run.sh`; setup is not needed again.
 
@@ -119,11 +127,83 @@ brew install --cask ollama
 ollama pull qwen3:8b
 ```
 
+**Deep verification (recommended for Vietnamese).** Tick "Deep verification" on the page and
+Qwen3 4B, in thinking mode, judges the 3 most relevant passages instead of the small classifiers.
+It is far more accurate on real web text but takes about 1 to 2 minutes per check (how it works:
+[Deep verification](#deep-verification)). It needs the same Ollama app and one more model:
+
+```bash
+ollama pull qwen3:4b
+```
+
 **Try the interface without the models.** `./run.sh --stub` swaps the verifiers for a word-overlap
 fake so you can click through the site. Its verdicts are placeholders, and the page says so.
 
 **Other systems.** Linux and Windows (WSL) should work on CPU with `DEVICE=cpu ./run.sh`, after
 running the steps in `setup.sh` by hand. Only the Mac path is scripted.
+
+## Check that the local models are running
+
+There is no cloud model in this project and no API key to set: the classifiers run in PyTorch
+inside the server, and Qwen3 runs in the Ollama app on your Mac. What you *can* end up with by
+mistake is the stub mode (fake models) or a missing Ollama model. These checks tell you, with
+`./run.sh` running in another terminal.
+
+**1. Ask the server.**
+
+```bash
+curl -s localhost:8000/api/health | python3 -m json.tool
+```
+
+| Field | Real local models | Something is off |
+|---|---|---|
+| `models.mode` | `"real"` | `"stub"`: started with `./run.sh --stub`, verdicts are fake |
+| `models.loaded` | all `true` | `false`: still loading (wait a minute) or failed |
+| `models.load_error` | `null` | an error message: the models did not load |
+| `models.vi_verifier`, `en_verifier` | the Hugging Face model names | `stub (word overlap, not a real model)` |
+| `ollama.ok` | `true` | `false`: the Ollama app is not running |
+| `ollama.judge_pulled` | `true` | `false`: run `ollama pull qwen3:4b` before deep mode |
+| `ollama.model_pulled` | `true` | `false`: run `ollama pull qwen3:8b` before ticking the writer box |
+
+Stub mode is also announced when the server starts: `./run.sh --stub` prints
+`STUB MODELS: verdicts are placeholders, not fact-checks.`, and each stub result carries a warning.
+
+**2. Ask a single check which models it used.** Every result has a `models` field:
+
+```bash
+curl -s -X POST 'localhost:8000/api/verify?stream=false' -H 'Content-Type: application/json' -d '{"hypothesis": "Hà Nội ở miền Nam", "deep": true}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["models"])'
+```
+
+With `"deep": true` the verifier reads `qwen3:4b (thinking, top 3)`; without it, the classifier
+names. Stored checks keep this field, so History shows it too.
+
+**3. Watch Ollama during a deep check.**
+
+```bash
+ollama ps
+```
+
+While the check runs it lists `qwen3:4b`, and the `PROCESSOR` column should say `100% GPU`. An
+empty list means no LLM is loaded right now (Ollama unloads a model after 5 idle minutes).
+
+**4. Check that PyTorch uses the Mac GPU.**
+
+```bash
+source .venv/bin/activate && python -c "import torch; print(torch.backends.mps.is_available())"
+```
+
+`True` means the classifiers run on the GPU (MPS); with `False`, or `DEVICE=cpu`, they run on the
+CPU, which is slower but gives the same answers.
+
+**5. See what the server connects to (optional).**
+
+```bash
+lsof -nP -iTCP -a -p "$(lsof -ti tcp:8000 -sTCP:LISTEN)"
+```
+
+Expect connections to `127.0.0.1:8888` (SearXNG), `127.0.0.1:11434` (Ollama) and the web pages being
+read. `./run.sh` sets `HF_HUB_OFFLINE=1`, so the models are loaded from disk and Hugging Face is
+not contacted.
 
 ## How it works
 
@@ -203,6 +283,81 @@ and the highlighted text is that exact window, not a paraphrase. True or False a
 least one window above τ; otherwise the answer is Not Given and the closest pages are still listed
 under "Checked but not decisive".
 
+## Deep verification
+
+Deep verification is an optional mode that swaps the verifier in stage 6. Instead of the small
+classifiers, **Qwen3 4B in thinking mode** (`qwen3:4b` in Ollama) reads each passage and labels it.
+Everything else (search, reading, windows, reranking, the number check, the τ / δ rule, the answer
+writer) is the same. It works for both Vietnamese and English, and it is off by default.
+
+**Turn it on** with the "Deep verification" box on the page, or `"deep": true` in the API request.
+It needs the Ollama app running and `ollama pull qwen3:4b` (pick another model with `JUDGE_MODEL`).
+
+| | Fast (default) | Deep |
+|---|---|---|
+| Verifier | cafebert + velectra (vi), MiniCheck + DeBERTa (en) | Qwen3 4B, thinking |
+| Runs in | PyTorch, inside the server | the Ollama app (`localhost:11434`) |
+| Passages judged | top 8 after reranking | top 3 after reranking (`deep_windows`) |
+| F1 on 42 real web passages | 0.485 | 0.970 |
+| Time per check | a few seconds (mostly search) | about 1 to 2 minutes |
+| Without Ollama | works | the check stops with `judge_unavailable` |
+
+### How a deep check runs
+
+1. **Same evidence.** Stages 1 to 5 run as usual: search, read, windows, rerank.
+2. **Keep the top 3.** Only the 3 most relevant windows go on (`deep_windows` in `backend/config.py`),
+   because each one takes the LLM about 25 s.
+3. **Three requests to Ollama.** `backend/pipeline.py` sends the 3 windows to Ollama's `/api/chat`
+   in parallel, one request per window, with a 240 s timeout each. Because the model runs in the
+   Ollama app and not in PyTorch, it does not wait for the encoders' GPU lock.
+4. **Think, then answer.** Each request asks the model to reason first (`think: true`); the
+   reasoning is discarded and never shown or stored. The model then has to reply with JSON that
+   matches a fixed schema, at temperature 0 (see [the judge](#the-judge) below).
+5. **Label → probabilities.** The label becomes *p*(S), *p*(R), *p*(N) (below).
+6. **Same decision.** The number check and the τ / δ rule over *rᵢ cᵢ pᵢ* run exactly as in
+   fast mode. The LLM labels passages; the final True / False / Not Given still comes from the rule,
+   and every label is tied to a cited passage.
+7. **Recorded.** The result's `models.verifier` reads `qwen3:4b (thinking, top 3)`, so you can see
+   afterwards which verifier made a stored check.
+
+If Ollama is not running or the model is not pulled, the check fails with the error
+`judge_unavailable` and tells you what to pull. It never falls back to the classifiers silently.
+
+### The judge
+
+The code is `backend/verifiers/llm_judge.py`. For each window:
+
+1. **What it sees.** A fixed system message and one user message, `Claim: <hypothesis>` +
+   `Passage: <window>`. It does not see the page title, the URL, the date or the other passages.
+2. **What it is told.** Use only the passage, not its own knowledge, and pick one label:
+   - **SUPPORTED**: the passage says the claim is true. Paraphrase counts, but every number, date,
+     place and name in the claim must match.
+   - **REFUTED**: the passage says something that cannot be true at the same time: a different
+     place, date or number, or the opposite fact about the same subject.
+   - **NOT_ENOUGH_INFO**: the passage is about something else, only asks a question, or does not
+     say enough.
+3. **What it must reply.** Ollama's structured output forces exactly this shape:
+
+   ```json
+   {"passage_says": "one short sentence on what the passage says about the subject", "label": "REFUTED"}
+   ```
+
+   `passage_says` comes first so the model states what the passage actually says before it picks a
+   label. A label outside the three falls back to NOT_ENOUGH_INFO.
+4. **Label → probabilities.** The aggregation needs numbers, not just a label. Ollama returns the
+   log-probabilities of the top 5 candidate tokens at each step. The judge finds the step where the
+   label is written (`SUP`, `REF`, `NOT`), turns each candidate into a probability with exp(), and
+   divides by their sum. If the model chose REFUTED at 0.80 with SUPPORTED as runner-up at 0.20, the
+   window gets *p*(R) = 0.80, *p*(S) = 0.20, *p*(N) = 0. If log-probabilities are missing or
+   disagree with the label, the chosen label gets 0.9 and the other two 0.05 each.
+
+The judge is a verifier, not a second opinion on the final answer, and it is separate from the
+optional writer in stage 8 (Qwen3 8B), which only phrases a verdict that is already fixed.
+
+**Limits.** Only 3 passages are read, so a claim whose best evidence is ranked 4th or lower can
+come out Not Given. "Use only the passage" is an instruction, not a guarantee: a model can still
+lean on what it already knows. The 0.970 figure is from 42 hand-labelled passages, a small set.
+
 ## Dataset
 
 **ViFactCheck** (Hoa et al., AAAI 2025) is a Vietnamese fact-checking benchmark of 7,232
@@ -243,12 +398,15 @@ Every model below runs locally with PyTorch on the Mac GPU (MPS) or, for the opt
 | English: refuted vs not given | [`MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli`](https://huggingface.co/MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli) | ~435M | entailment / neutral / contradiction |
 | Evidence reranker (vi + en) | [`BAAI/bge-reranker-v2-m3`](https://huggingface.co/BAAI/bge-reranker-v2-m3) | ~568M | relevance 0–1 |
 | Language ID | [lingua-py](https://github.com/pemistahl/lingua-py) | tiny | vi / en |
+| Deep-mode judge (optional) | `qwen3:4b` in Ollama, thinking mode | ~2.5 GB at Q4 | Supported / Refuted / NEI per passage |
 | Answer writer (optional) | `qwen3:8b` in Ollama | ~5 GB at Q4 | 2–4 sentences with [n] |
 
 **Why classifiers decide and an LLM only writes.** Small classifiers give probabilities that can
 be thresholded, run in milliseconds per window, give the same answer every time, and can be
 measured with macro-F1 on a labelled dataset. A generative model can add facts that are in no
-source. So the label comes from the classifiers, and the LLM is optional.
+source. So by default the label comes from the classifiers, and the LLM is optional. Deep
+verification is the one exception: there the LLM labels passages, but the verdict still comes
+from the same thresholds.
 
 **Vietnamese: `cafebert-ViFactCheck-GE`.** Seven ViFactCheck checkpoints were compared on the M5
 (table in [Results](#results-so-far)). cafebert has the best held-out score published on its model
@@ -272,35 +430,9 @@ $$p(S) = p_{\text{MiniCheck}}, \quad p(R) = (1 - p(S))\,\frac{c}{c + n}, \quad p
 
 where *c* and *n* are DeBERTa's contradiction and neutral probabilities. Both models stay under 1B.
 
-**Experimental: Qwen3 8B as an LLM judge (`backend/verifiers/llm_judge.py`).** On real web
-windows the Vietnamese classifiers are close to chance (see [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md)),
-so an LLM is being tried as the verifier in stage 6. It is a drop-in replacement for the
-classifier, *not* a second opinion on the final answer, and **the site does not use it yet**.
-For each window it works like this:
-
-1. **Prompt.** Ollama's `/api/chat` gets a fixed system message and one user message,
-   `Claim: <hypothesis>` + `Passage: <window>`. The system message defines the three labels and
-   tells the model to use only the passage, not its own knowledge:
-   SUPPORTED if the passage says the claim is true (every number, date, place and name must
-   match); REFUTED if the passage says something that cannot be true at the same time
-   (a different place, date or number, or the opposite fact); NOT_ENOUGH_INFO otherwise.
-2. **Constrained reply.** Ollama's structured output forces the reply to be exactly
-   `{"label": "SUPPORTED" | "REFUTED" | "NOT_ENOUGH_INFO"}`, so there is nothing to parse
-   loosely. Temperature 0 and no "thinking" make the same window always get the same label.
-   Anything unexpected falls back to NOT_ENOUGH_INFO.
-3. **Label → probabilities.** The aggregation needs *p*(S), *p*(R), *p*(N), not just a label.
-   Ollama returns the log-probability of the top 5 candidates for each generated token. The judge
-   finds the token where the label is written (e.g. `SUP`, `REF`, `NOT`), turns each
-   candidate's log-probability into a probability with exp(), and divides by their sum. If the model
-   chose SUPPORTED with 0.80 and REFUTED was the runner-up at 0.20, the window gets
-   *p*(S) = 0.80, *p*(R) = 0.20, *p*(N) = 0. If log-probabilities are missing (or disagree with
-   the label), the chosen label gets 0.9 and the other two 0.05 each.
-4. **Same aggregation.** These probabilities go into *rᵢ cᵢ pᵢ* and the τ / δ rule above exactly
-   like the classifier's, so the LLM labels windows but never picks the final answer directly.
-   Windows are judged 4 at a time in parallel.
-
-This is different from step 8, where Qwen3 only *writes* the explanation after the verdict is
-fixed. Whether the judge beats the classifiers on `eval/probe_vi_web.jsonl` has not been measured yet.
+**Deep verification: Qwen3 4B as the judge.** On real web windows the Vietnamese classifiers are
+close to chance, so the site offers an LLM as an alternative verifier for stage 6. It is described
+in full in [Deep verification](#deep-verification).
 
 **Reranker: `bge-reranker-v2-m3`.** One multilingual cross-encoder covers both languages, and it
 reads the hypothesis and the window together, which ranks evidence better than word overlap alone.
@@ -364,6 +496,24 @@ as sanity checks.
   short and paraphrased.
 - Verification is cheap: 8 windows cost under 0.1 s, so the time per check is mostly search and fetching.
 
+**Real web evidence and deep verification (20 Dec 2026).** The ViFactCheck scores above come
+from clean news pairs. On 42 passages the live site actually retrieved (labelled by hand,
+[`eval/probe_vi_web.jsonl`](eval/probe_vi_web.jsonl)), the small classifiers are close to chance,
+which is why "Hà Nội ở miền Nam" first came out Not Given with "supporting" sources:
+
+| Verifier | Real web passages, F1 (42) | Time per passage |
+|---|---|---|
+| cafebert + velectra (fast mode) | 0.485 | 0.01 s |
+| mDeBERTa-v3-base XNLI (tried, not used) | 0.554 | 0.05 s |
+| Qwen3 4B, no thinking | 0.740 | 1.5 s |
+| **Qwen3 4B, thinking (deep mode)** | **0.970** | ~27 s |
+
+In deep mode, "Hà Nội ở miền Nam" and "Bác Hồ mất năm 1965" come out False and "Bác Hồ mất năm
+1969" True, in 46 to 107 s per check. **This departs from the spec**, where the LLM only writes:
+in deep mode the LLM labels each passage. The verdict still comes from the same thresholds over
+relevance × source weight × p, and every label is tied to a cited passage. Deep mode reads only 3
+passages, so a claim whose evidence is not in the reranker's top 3 can come out Not Given.
+
 **English verifier.** Only a smoke test so far: 3 of 3 hand-written pairs right (one per label).
 That shows the loading and the label mapping work; it is not an accuracy figure.
 
@@ -400,7 +550,9 @@ contradicted_by_evidence, no_decisive_evidence, sources_disagree), `confidence`,
 `checked_not_decisive`, `queries`, `models` and `timing_ms`.
 
 **Settings** are environment variables, all optional (see `backend/config.py`): `VI_MODEL`, `TAU`,
-`DELTA`, `SEARXNG_URL`, `OLLAMA_URL`, `OLLAMA_MODEL`, `FACTCHECK_DB`, `DEVICE` (`auto`, `mps`, `cpu`).
+`DELTA`, `SEARXNG_URL`, `OLLAMA_URL`, `OLLAMA_MODEL`, `JUDGE_MODEL` (deep mode, default
+`qwen3:4b`), `FACTCHECK_DB`, `DEVICE` (`auto`, `mps`, `cpu`). The request body takes `"deep": true`
+for deep verification.
 
 **Developing the frontend.** Run `./run.sh` for the API, then `cd frontend && npm run dev` for a
 hot-reloading site on http://localhost:3000.
@@ -461,7 +613,7 @@ Fact-Check/
 │   ├── verifiers/
 │   │   ├── vi_vifactcheck.py  ViFactCheck GE checkpoints
 │   │   ├── en_minicheck_nli.py MiniCheck + DeBERTa NLI
-│   │   └── llm_judge.py       experimental Qwen3 8B judge (not wired in yet)
+│   │   └── llm_judge.py       Qwen3 4B judge for deep verification (via Ollama)
 │   ├── aggregate.py           S, R, the decision rule and citations
 │   ├── writer.py              template or Ollama answer, [n] check
 │   ├── models.py              loads the models once (or stubs)

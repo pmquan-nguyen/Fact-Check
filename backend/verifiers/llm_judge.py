@@ -32,13 +32,20 @@ SYSTEM = (
     "claim (a different place, date, number, or the opposite fact about the same subject).\n"
     "NOT_ENOUGH_INFO: the passage is about something else, only asks a question, or does "
     "not say enough to decide.\n"
-    "The claim and passage may be Vietnamese or English. Reply with JSON only."
+    "The claim and passage may be Vietnamese or English. Reply with JSON only: first "
+    "passage_says, one short sentence on what the passage states about the claim's subject, "
+    "then label."
 )
 
+# "passage_says" comes first so the model states what the passage says about the claim's
+# subject before it picks a label: a one-line reason instead of slow thinking mode.
 SCHEMA = {
     "type": "object",
-    "properties": {"label": {"type": "string", "enum": list(LABELS)}},
-    "required": ["label"],
+    "properties": {
+        "passage_says": {"type": "string", "maxLength": 200},
+        "label": {"type": "string", "enum": list(LABELS)},
+    },
+    "required": ["passage_says", "label"],
 }
 
 

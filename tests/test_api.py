@@ -117,3 +117,11 @@ def test_health(client):
     h = client.get("/api/health").json()
     assert h["models"]["mode"] == "stub" and h["searxng"]["ok"] is True
     assert h["ollama"]["ok"] is False
+
+
+def test_deep_mode_reads_only_the_top_windows(client):
+    from backend.config import settings
+    body = client.post("/api/verify?stream=false", json={
+        "hypothesis": "Hà Nội không phải là thủ đô của Việt Nam", "language": "vi", "deep": True}).json()
+    assert body["answer"] == "FALSE"
+    assert len(body["citations"]) + len(body["checked_not_decisive"]) <= settings.deep_windows

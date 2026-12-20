@@ -16,6 +16,7 @@ class VerifyRequest(BaseModel):
     language: Literal["auto", "vi", "en"] = "auto"
     max_sources: int = Field(5, ge=3, le=10)
     explain_with_llm: bool = False
+    deep: bool = Field(False, description="Deep verification: Qwen3 (thinking) judges the top 3 windows")
 
     @field_validator("hypothesis")
     @classmethod
